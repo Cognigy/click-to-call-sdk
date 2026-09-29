@@ -23,6 +23,8 @@ export type {
 	EventName,
 	EventCallback,
 	WebRTCClientEvents,
+	RegistrationFailedInfo,
+	DisconnectedInfo,
 	SendDTMFOptions,
 	TranscriptionUpdate,
 } from './types/index.js';
