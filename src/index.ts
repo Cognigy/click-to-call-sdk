@@ -28,6 +28,7 @@ export type {
 	SendDTMFOptions,
 	TranscriptionUpdate,
 } from './types/index.js';
+export type { ExtendedRTCSession } from './types/internal.js';
 
 // Export main client class
 export { WebRTCClient };
