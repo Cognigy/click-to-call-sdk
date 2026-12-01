@@ -244,6 +244,41 @@ describe('WebRTCClient Integration Tests', () => {
 			});
 		});
 
+		it('should announce realtime transcripts in the INVITE and forward transcriptionUpdate', async () => {
+			await client.destroy();
+			client = new WebRTCClient({ ...mockWebRTCClientConfig, realtimeTranscription: true });
+			await client.connect();
+			mockUA = (client as any).sipManager.getUserAgent();
+
+			const updates: any[] = [];
+			const infoEvents: any[] = [];
+			client.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, (u) => updates.push(u));
+			client.on(COGNIGY_WEBRTC_EVENTS.INFO_RECEIVED, (i) => infoEvents.push(i));
+
+			await client.startCall();
+			await new Promise(resolve => setTimeout(resolve, 20));
+
+			expect(mockUA.call).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+				extraHeaders: expect.arrayContaining(['X-VG-C2C-Transcript: 2']),
+			}));
+
+			const session = mockUA.getLastSession();
+			session.emit('newInfo', {
+				originator: 'remote',
+				info: { body: JSON.stringify({ _transcription_v2: { id: 'b1', originator: 'user', text: 'hello', final: false } }) },
+			});
+
+			expect(updates).toEqual([{ id: 'b1', originator: 'user', text: 'hello', final: false }]);
+			expect(infoEvents).toHaveLength(0);
+		});
+
+		it('should not announce realtime transcripts by default', async () => {
+			await client.startCall();
+
+			const [, options] = (mockUA.call as any).mock.calls[0];
+			expect(options.extraHeaders).not.toContain('X-VG-C2C-Transcript: 2');
+		});
+
 		it('should send info messages during call', async () => {
 			const infoEvents: Array<{ text: string; data: any }> = [];
 
