@@ -50,6 +50,22 @@ export interface WebRTCClientConfig {
 	userId?: string;
 	pcConfig?: RTCConfiguration;
 	captureAudio?: boolean;
+	/**
+	 * Ask Voice Gateway for realtime transcripts: the INVITE announces `X-VG-C2C-Transcript: 2` and the call
+	 * delivers `transcriptionUpdate` events (interim and final, upsert by `id`) instead of `transcription`
+	 * lines. Off by default: a client that only listens to `transcription` would get no transcript.
+	 */
+	realtimeTranscription?: boolean;
+}
+
+/** One bubble snapshot of a realtime transcript. `text` is the whole bubble so far, never a delta. */
+export interface TranscriptionUpdate {
+	/** Stable across all interims and finals of one bubble: upsert by it. A later message with the same id updates the bubble again. */
+	id: string;
+	originator: 'user' | 'bot';
+	text: string;
+	/** The bubble is settled for now; more text with the same `id` may still follow. */
+	final: boolean;
 }
 
 // Event types
@@ -102,6 +118,7 @@ export interface WebRTCClientEvents {
 	'error': (error: Error) => void;
 	'captureAudio': (stream: MediaStream) => void;
 	'transcription': (data: any) => void;
+	'transcriptionUpdate': (data: TranscriptionUpdate) => void;
 }
 
 export type EventName = keyof WebRTCClientEvents;

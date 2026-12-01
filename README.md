@@ -101,6 +101,7 @@ interface WebRTCClientConfig {
 | `dtmfSent`      | `(tones: string)`                                                       |
 | `infoReceived`  | `(data: { originator: string; info: { body: string } })`                |
 | `transcription` | `(transcription: { originator: string; messages: { text: string }[] })` |
+| `transcriptionUpdate` | Realtime transcript (requires `realtimeTranscription: true`) `(update: { id: string; originator: 'user' \| 'bot'; text: string; final: boolean })`. `text` is the whole bubble so far: upsert by `id`; a later message with the same `id` updates it again |
 | `error`         | `(error: Error)`                                                        |
 
 ## Browser Compatibility

@@ -36,6 +36,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		// Initialize managers
 		this.configManager = new ConfigManager(config.endpointUrl, config?.userId || undefined);
 		this.sipManager = new SipManager();
+		this.sipManager.setRealtimeTranscription(config.realtimeTranscription === true);
 		this.sessionManager = new SessionManager(config.pcConfig);
 		this.audioManager = new AudioManager();
 
@@ -126,6 +127,10 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 
 		this.sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, (info) => {
 			this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, info);
+		});
+
+		this.sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, (update) => {
+			this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update);
 		});
 
 		// Audio Manager events

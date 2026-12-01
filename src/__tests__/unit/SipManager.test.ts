@@ -232,6 +232,20 @@ describe('SipManager', () => {
 			}));
 		});
 
+		it('announces the realtime transcript contract only when asked to', async () => {
+			sipManager = new SipManager();
+			sipManager.setRealtimeTranscription(true);
+			sipManager.initialize(mockClientConfig, mockSettings);
+			mockUA = sipManager.getUserAgent() as unknown as MockUA;
+			await startAndRegister();
+
+			sipManager.call('app-123');
+
+			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
+				extraHeaders: ['X-Source: webrtc', 'X-VG-C2C-Transcript: 2'],
+			}));
+		});
+
 		it('declares X-Organisation-Id/X-Project-Id/X-Endpoint-Id when all three are known', async () => {
 			sipManager = new SipManager();
 			sipManager.initialize(
