@@ -105,6 +105,7 @@ export const COGNIGY_WEBRTC_EVENTS = {
 
 	INFO_RECEIVED: 'infoReceived',
 	TRANSCRIPTION: 'transcription',
+	TRANSCRIPTION_UPDATE: 'transcriptionUpdate',
 	CAPTURE_AUDIO: 'captureAudio',
 } as const;
 

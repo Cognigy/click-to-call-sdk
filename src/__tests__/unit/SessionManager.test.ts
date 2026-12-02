@@ -88,4 +88,58 @@ describe('SessionManager', () => {
 			expect(dtmfSpy).not.toHaveBeenCalled();
 		});
 	});
+	describe('realtime transcription (_transcription_v2)', () => {
+		const info = (body: unknown) => ({ originator: 'remote', info: { body: JSON.stringify(body) } });
+		const handle = (data: unknown) => (sessionManager as any).handleNewInfo(data);
+
+		it('emits transcriptionUpdate for a snapshot, and neither transcription nor infoReceived', () => {
+			const update = vi.fn();
+			const line = vi.fn();
+			const raw = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update);
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, line);
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.INFO_RECEIVED, raw);
+
+			handle(info({ _transcription_v2: { id: 'b1', originator: 'bot', text: 'Hi, I', final: false } }));
+
+			expect(update).toHaveBeenCalledWith({ id: 'b1', originator: 'bot', text: 'Hi, I', final: false });
+			expect(line).not.toHaveBeenCalled();
+			expect(raw).not.toHaveBeenCalled();
+		});
+
+		it('treats anything but final: true as an interim', () => {
+			const update = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update);
+
+			handle(info({ _transcription_v2: { id: 'b1', originator: 'user', text: 'Hello' } }));
+
+			expect(update).toHaveBeenCalledWith({ id: 'b1', originator: 'user', text: 'Hello', final: false });
+		});
+
+		it.each([
+			['no id', { originator: 'bot', text: 'x', final: true }],
+			['an unknown originator', { id: 'b1', originator: 'agent', text: 'x', final: true }],
+			['no text', { id: 'b1', originator: 'bot', final: true }],
+			['a non-object payload', 'x'],
+		])('drops a malformed snapshot (%s) without emitting anything', (_name, payload) => {
+			const update = vi.fn();
+			const raw = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update);
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.INFO_RECEIVED, raw);
+
+			handle(info({ _transcription_v2: payload }));
+
+			expect(update).not.toHaveBeenCalled();
+			expect(raw).not.toHaveBeenCalled();
+		});
+
+		it('still emits v1 transcription lines as before', () => {
+			const line = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, line);
+
+			handle(info({ _transcription: { originator: 'bot', messages: [{ text: 'Hi' }] } }));
+
+			expect(line).toHaveBeenCalledWith({ originator: 'bot', messages: [{ text: 'Hi' }] });
+		});
+	});
 });

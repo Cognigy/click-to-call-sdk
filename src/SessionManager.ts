@@ -11,8 +11,17 @@ import type {
 	ExtendedRTCSession,
 	SessionState,
 } from './types/internal.js';
-import type { CallSession, SendDTMFOptions } from './types/index.js';
+import type { CallSession, SendDTMFOptions, TranscriptionUpdate } from './types/index.js';
 import { randomId } from './utils/helpers.js';
+
+/** Validates one `_transcription_v2` payload; anything else the wire could carry is dropped, never thrown on. */
+function toTranscriptionUpdate(raw: unknown): TranscriptionUpdate | null {
+	if (typeof raw !== 'object' || raw === null) return null;
+	const { id, originator, text, final } = raw as Record<string, unknown>;
+	if (typeof id !== 'string' || !id || typeof text !== 'string') return null;
+	if (originator !== 'user' && originator !== 'bot') return null;
+	return { id, originator, text, final: final === true };
+}
 
 export class SessionManager extends SDKEventEmitter {
 	private sessions: Map<string, SessionState> = new Map();
@@ -153,6 +162,12 @@ export class SessionManager extends SDKEventEmitter {
 				if (Object.hasOwn(parsedData, '_transcription')) {
 					// Emit transcription event and stop here - don't emit newInfo for transcription events
 					this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, parsedData._transcription);
+					return;
+				}
+				if (Object.hasOwn(parsedData, '_transcription_v2')) {
+					// A snapshot of one bubble (interim or final). Not an info message either; a malformed one is dropped.
+					const update = toTranscriptionUpdate(parsedData._transcription_v2);
+					if (update) this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update);
 					return;
 				}
 			}

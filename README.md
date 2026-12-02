@@ -59,6 +59,7 @@ interface WebRTCClientConfig {
   userId?: string;            // Optional user identifier
   pcConfig?: RTCConfiguration; // WebRTC peer connection config
   captureAudio?: boolean;     // Enable captureAudio event to receive raw MediaStream
+  realtimeTranscription?: boolean; // INVITE announces X-VG-C2C-Transcript: 2; delivers transcriptionUpdate instead of transcription
 }
 ```
 
@@ -101,6 +102,7 @@ interface WebRTCClientConfig {
 | `dtmfSent`      | `(tones: string)`                                                       |
 | `infoReceived`  | `(data: { originator: string; info: { body: string } })`                |
 | `transcription` | `(transcription: { originator: string; messages: { text: string }[] })` |
+| `transcriptionUpdate` | Realtime transcript (requires `realtimeTranscription: true`) `(update: { id: string; originator: 'user' \| 'bot'; text: string; final: boolean })`. `text` is the whole bubble so far: upsert by `id`; a later message with the same `id` updates it again |
 | `error`         | `(error: Error)`                                                        |
 
 ## Browser Compatibility

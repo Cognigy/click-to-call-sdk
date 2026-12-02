@@ -23,6 +23,7 @@ export type {
 	EventCallback,
 	WebRTCClientEvents,
 	SendDTMFOptions,
+	TranscriptionUpdate,
 } from './types/index.js';
 
 // Export main client class

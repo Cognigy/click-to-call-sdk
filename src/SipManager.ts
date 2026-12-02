@@ -19,12 +19,21 @@ export class SipManager extends SDKEventEmitter {
 	private ua: IUA | null = null;
 	private pcConfig?: RTCConfiguration;
 	private identityHeaders: string[] = [];
+	private realtimeTranscription = false;
 	private state: SipManagerState = {
 		ua: null,
 		connected: false,
 		registered: false,
 		connecting: false,
 	};
+
+	/**
+	 * Announce the realtime transcript contract in every INVITE (`X-VG-C2C-Transcript: 2`). Voice Gateway then
+	 * sends `_transcription_v2` snapshots instead of v1 lines, so only set it for a consumer of `transcriptionUpdate`.
+	 */
+	setRealtimeTranscription(enabled: boolean): void {
+		this.realtimeTranscription = enabled;
+	}
 
 	/**
 	 * Initialize the SIP user agent
@@ -210,7 +219,11 @@ export class SipManager extends SDKEventEmitter {
 				},
 				mediaConstraints: { audio: true, video: false },
 				pcConfig: this.pcConfig,
-				extraHeaders: ['X-Source: webrtc', ...this.identityHeaders],
+				extraHeaders: [
+					'X-Source: webrtc',
+					...this.identityHeaders,
+					...(this.realtimeTranscription ? ['X-VG-C2C-Transcript: 2'] : []),
+				],
 			});
 		} catch (error) {
 			console.error('Failed to make call:', error);
