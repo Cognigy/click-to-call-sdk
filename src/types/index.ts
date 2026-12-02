@@ -83,6 +83,7 @@ export interface WebRTCClientConfig {
 	 * Ask Voice Gateway for realtime transcripts: the INVITE announces `X-VG-C2C-Transcript: 2` and the call
 	 * delivers `transcriptionUpdate` events (interim and final, upsert by `id`) instead of `transcription`
 	 * lines. Off by default: a client that only listens to `transcription` would get no transcript.
+	 * Can also be changed for the next call with `setRealtimeTranscription()`.
 	 */
 	realtimeTranscription?: boolean;
 	/**
