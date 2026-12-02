@@ -238,6 +238,33 @@ describe('WebRTCClient Integration Tests', () => {
 			expect(publicSpy).toHaveBeenCalledWith({ originator: 'bot', messages: [{ text: 'hi' }] });
 		});
 
+		it('upserts realtime transcript snapshots into state and forwards the public event', async () => {
+			const session = await startSession();
+			const publicSpy = vi.fn();
+			client.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, publicSpy);
+			const emitUpdate = (text: string, final: boolean) =>
+				session.emit('newInfo', {
+					originator: 'remote',
+					info: {
+						body: JSON.stringify({
+							_transcription_v2: { id: 'b1', originator: 'bot', text, final },
+						}),
+					},
+				});
+
+			emitUpdate('Hello', false);
+			emitUpdate('Hello there', true);
+
+			expect(client.getState().transcript).toHaveLength(1);
+			expect(client.getState().transcript[0]).toMatchObject({
+				id: 'b1',
+				originator: 'bot',
+				text: 'Hello there',
+			});
+			expect(publicSpy).toHaveBeenNthCalledWith(1, { id: 'b1', originator: 'bot', text: 'Hello', final: false });
+			expect(publicSpy).toHaveBeenNthCalledWith(2, { id: 'b1', originator: 'bot', text: 'Hello there', final: true });
+		});
+
 		it('tracks stream changes in state', async () => {
 			const remote = {} as MediaStream;
 			const local = {} as MediaStream;

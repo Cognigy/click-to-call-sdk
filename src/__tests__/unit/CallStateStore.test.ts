@@ -64,6 +64,17 @@ describe('CallStateStore', () => {
 		expect(new Set(transcript.map((m) => m.id)).size).toBe(3);
 	});
 
+	it('upserts realtime transcript snapshots by id while preserving their original order', () => {
+		store.upsertTranscription({ id: 'b1', originator: 'bot', text: 'Hello', final: false });
+		const timestamp = store.getState().transcript[0].timestamp;
+		vi.advanceTimersByTime(500);
+		store.upsertTranscription({ id: 'b1', originator: 'bot', text: 'Hello there', final: true });
+
+		expect(store.getState().transcript).toEqual([
+			{ id: 'b1', originator: 'bot', text: 'Hello there', timestamp },
+		]);
+	});
+
 	it('emits once per transcription batch and nothing when all messages are duplicates', () => {
 		const spy = vi.fn();
 		store.addTranscription({ originator: 'bot', messages: [{ text: 'a' }, { text: 'b' }] });

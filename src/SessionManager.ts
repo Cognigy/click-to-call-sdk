@@ -215,7 +215,7 @@ export class SessionManager extends SDKEventEmitter {
 				if (Object.hasOwn(parsedData, '_transcription_v2')) {
 					// A snapshot of one bubble (interim or final). Not an info message either; a malformed one is dropped.
 					const update = toTranscriptionUpdate(parsedData._transcription_v2);
-					if (update) this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update);
+					if (update) this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update, sessionId);
 					return;
 				}
 			}

@@ -135,6 +135,9 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		sm.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, (info, sessionId: string) => {
 			if (sessionId === this.currentSessionId) store.addTranscription(info);
 		});
+		sm.on(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, (update, sessionId: string) => {
+			if (sessionId === this.currentSessionId) store.upsertTranscription(update);
+		});
 		sm.on(COGNIGY_WEBRTC_EVENTS.STREAMS_CHANGED, (remoteStream, localStream, sessionId: string) => {
 			if (sessionId === this.currentSessionId) store.update({ remoteStream, localStream });
 		});

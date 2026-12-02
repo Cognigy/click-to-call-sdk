@@ -6,7 +6,7 @@
 
 import { SDKEventEmitter, COGNIGY_WEBRTC_EVENTS } from './utils/events.js';
 import { randomId } from './utils/helpers.js';
-import type { ClientState, TranscriptMessage } from './types/index.js';
+import type { ClientState, TranscriptMessage, TranscriptionUpdate } from './types/index.js';
 
 const TRANSCRIPT_DEDUPE_WINDOW_MS = 1000;
 
@@ -89,5 +89,27 @@ export class CallStateStore extends SDKEventEmitter {
 		if (transcript.length !== this.state.transcript.length) {
 			this.update({ transcript });
 		}
+	}
+
+	upsertTranscription(update: TranscriptionUpdate): void {
+		const existingIndex = this.state.transcript.findIndex((message) => message.id === update.id);
+		const existing = existingIndex >= 0 ? this.state.transcript[existingIndex] : undefined;
+		if (existing?.text === update.text && existing.originator === update.originator) {
+			return;
+		}
+
+		const message: TranscriptMessage = {
+			id: update.id,
+			text: update.text,
+			originator: update.originator,
+			timestamp: existing?.timestamp ?? Date.now(),
+		};
+		const transcript = [...this.state.transcript];
+		if (existingIndex >= 0) {
+			transcript[existingIndex] = message;
+		} else {
+			transcript.push(message);
+		}
+		this.update({ transcript });
 	}
 }

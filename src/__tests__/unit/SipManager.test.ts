@@ -336,7 +336,7 @@ describe('SipManager', () => {
 			sipManager.setRealtimeTranscription(true);
 			sipManager.initialize(mockClientConfig, mockSettings);
 			mockUA = sipManager.getUserAgent() as unknown as MockUA;
-			await startAndRegister();
+			await startAndWait();
 
 			sipManager.call('app-123');
 

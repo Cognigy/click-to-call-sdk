@@ -90,7 +90,7 @@ describe('SessionManager', () => {
 	});
 	describe('realtime transcription (_transcription_v2)', () => {
 		const info = (body: unknown) => ({ originator: 'remote', info: { body: JSON.stringify(body) } });
-		const handle = (data: unknown) => (sessionManager as any).handleNewInfo(data);
+		const handle = (data: unknown) => (sessionManager as any).handleNewInfo('session-1', data);
 
 		it('emits transcriptionUpdate for a snapshot, and neither transcription nor infoReceived', () => {
 			const update = vi.fn();
@@ -102,7 +102,7 @@ describe('SessionManager', () => {
 
 			handle(info({ _transcription_v2: { id: 'b1', originator: 'bot', text: 'Hi, I', final: false } }));
 
-			expect(update).toHaveBeenCalledWith({ id: 'b1', originator: 'bot', text: 'Hi, I', final: false });
+			expect(update).toHaveBeenCalledWith({ id: 'b1', originator: 'bot', text: 'Hi, I', final: false }, 'session-1');
 			expect(line).not.toHaveBeenCalled();
 			expect(raw).not.toHaveBeenCalled();
 		});
@@ -113,7 +113,7 @@ describe('SessionManager', () => {
 
 			handle(info({ _transcription_v2: { id: 'b1', originator: 'user', text: 'Hello' } }));
 
-			expect(update).toHaveBeenCalledWith({ id: 'b1', originator: 'user', text: 'Hello', final: false });
+			expect(update).toHaveBeenCalledWith({ id: 'b1', originator: 'user', text: 'Hello', final: false }, 'session-1');
 		});
 
 		it.each([
@@ -139,7 +139,7 @@ describe('SessionManager', () => {
 
 			handle(info({ _transcription: { originator: 'bot', messages: [{ text: 'Hi' }] } }));
 
-			expect(line).toHaveBeenCalledWith({ originator: 'bot', messages: [{ text: 'Hi' }] });
+			expect(line).toHaveBeenCalledWith({ originator: 'bot', messages: [{ text: 'Hi' }] }, 'session-1');
 		});
 	});
 
