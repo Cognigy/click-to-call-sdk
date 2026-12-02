@@ -261,7 +261,7 @@ describe('WebRTCClient call lifecycle', () => {
 			expect(dial).toHaveBeenCalledTimes(1);
 			expect(dial).toHaveBeenCalledWith(
 				expect.any(String),
-				expect.objectContaining({ extraHeaders: expect.arrayContaining(['X-Source: webrtc']) })
+				expect.objectContaining({ extraHeaders: expect.arrayContaining(['X-VG-CALL-CLIENT: click-to-call-sdk']) })
 			);
 			expect(client.getState().status).toBe('ringing');
 		});
