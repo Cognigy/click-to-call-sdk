@@ -483,6 +483,11 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		}
 	}
 
+	/** Enable or disable Voice Gateway realtime transcripts for the next call. */
+	setRealtimeTranscription(enabled: boolean): void {
+		this.sipManager.setRealtimeTranscription(enabled);
+	}
+
 	/**
 	 * Start a call. No-op while a session is live. On a connected client after
 	 * an earlier call (no new connect()), resets the state and arms the setup

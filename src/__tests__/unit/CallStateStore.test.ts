@@ -71,8 +71,18 @@ describe('CallStateStore', () => {
 		store.upsertTranscription({ id: 'b1', originator: 'bot', text: 'Hello there', final: true });
 
 		expect(store.getState().transcript).toEqual([
-			{ id: 'b1', originator: 'bot', text: 'Hello there', timestamp },
+			{ id: 'b1', originator: 'bot', text: 'Hello there', timestamp, interim: false },
 		]);
+	});
+
+	it('ignores empty realtime snapshots without blanking an existing bubble', () => {
+		store.upsertTranscription({ id: 'b1', originator: 'bot', text: 'Hello', final: false });
+		const previous = store.getState().transcript;
+
+		store.upsertTranscription({ id: 'empty', originator: 'bot', text: '  ', final: false });
+		store.upsertTranscription({ id: 'b1', originator: 'bot', text: '', final: true });
+
+		expect(store.getState().transcript).toBe(previous);
 	});
 
 	it('emits once per transcription batch and nothing when all messages are duplicates', () => {

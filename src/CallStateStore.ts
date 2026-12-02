@@ -94,7 +94,7 @@ export class CallStateStore extends SDKEventEmitter {
 	upsertTranscription(update: TranscriptionUpdate): void {
 		const existingIndex = this.state.transcript.findIndex((message) => message.id === update.id);
 		const existing = existingIndex >= 0 ? this.state.transcript[existingIndex] : undefined;
-		if (existing?.text === update.text && existing.originator === update.originator) {
+		if (!update.text.trim() || (existing && existing.text === update.text && existing.interim === !update.final)) {
 			return;
 		}
 
@@ -103,6 +103,7 @@ export class CallStateStore extends SDKEventEmitter {
 			text: update.text,
 			originator: update.originator,
 			timestamp: existing?.timestamp ?? Date.now(),
+			interim: !update.final,
 		};
 		const transcript = [...this.state.transcript];
 		if (existingIndex >= 0) {

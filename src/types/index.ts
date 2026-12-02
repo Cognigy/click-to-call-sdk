@@ -134,6 +134,7 @@ export interface TranscriptMessage {
 	text: string;
 	originator: 'bot' | 'user';
 	timestamp: number;
+	interim?: boolean;
 }
 
 /** Frozen snapshot; every change produces a new object. */
@@ -220,6 +221,8 @@ export interface WebRTCClient {
 	getConfig(): EndpointConfig | null;
 	/** Override the SIP user id. Throws once connect() has started. */
 	setUserId(id: string): void;
+	/** Enable or disable Voice Gateway realtime transcripts for the next call. */
+	setRealtimeTranscription(enabled: boolean): void;
 
 	// State getters
 	isConnected(): boolean;

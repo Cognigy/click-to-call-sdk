@@ -633,6 +633,13 @@ describe('WebRTCClient Integration Tests', () => {
 			expect(options.extraHeaders).not.toContain('X-VG-C2C-Transcript: 2');
 		});
 
+		it('can enable realtime transcripts after connect and before the call', async () => {
+			client.setRealtimeTranscription(true);
+			await client.startCall();
+
+			expect((mockUA.call as any).mock.calls[0][1].extraHeaders).toContain('X-VG-C2C-Transcript: 2');
+		});
+
 		it('should send info messages during call', async () => {
 			const infoEvents: Array<{ text: string; data: any }> = [];
 

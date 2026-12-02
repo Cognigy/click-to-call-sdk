@@ -79,6 +79,7 @@ interface WebRTCClientConfig {
 | `loadConfig()`          | Fetch the endpoint config once and cache it (concurrent calls share one request); resolves `EndpointConfig`. Does not validate SIP fields, so a widget can render configs `connect()` rejects |
 | `getConfig()`           | Cached `EndpointConfig` or `null` (before `loadConfig()`/`connect()`) |
 | `setUserId(id)`         | Override the SIP user id. Throws once the SIP UA exists (`connect()` started, until `disconnect()`) |
+| `setRealtimeTranscription(enabled)` | Enable or disable realtime transcript snapshots for the next call |
 | `connect()`             | Connect to the SIP server; starts a new call attempt (state `connecting`). Rejects on config or connection failure, on setup timeout, and when cancelled via `endCall()` / `disconnect()` |
 | `disconnect()`          | Disconnect from SIP server; cancels a pending `connect()` |
 | `connectAndCall()`      | Connect + start call in one step; rejects like `connect()`, also with `Failed to connect: <cause>` when cancelled or timed out after connecting but before dialing |
@@ -116,7 +117,7 @@ interface WebRTCClientConfig {
 | `dtmfSent`      | `(tones: string)`                                                       |
 | `infoReceived`  | `(data: { originator: string; info: { body: string } })`                |
 | `transcription` | `(transcription: { originator: string; messages: { text: string }[] })` |
-| `transcriptionUpdate` | Realtime transcript (requires `realtimeTranscription: true`) `(update: { id: string; originator: 'user' \| 'bot'; text: string; final: boolean })`. `text` is the whole bubble so far: upsert by `id`; a later message with the same `id` updates it again |
+| `transcriptionUpdate` | Realtime transcript (enabled by `realtimeTranscription: true` or `setRealtimeTranscription(true)`) `(update: { id: string; originator: 'user' \| 'bot'; text: string; final: boolean })`. `text` is the whole bubble so far: upsert by `id`; a later message with the same `id` updates it again |
 | `stateChanged`  | `(state: ClientState)`                                                  |
 | `error`         | `(error: Error)`                                                        |
 
@@ -136,7 +137,7 @@ interface ClientState {
   readonly muted: boolean;
   readonly session: CallSession | null;         // includes mute and hold flags
   readonly endInfo: CallEndInfo | null;         // set when status is 'ended' or 'failed'
-  readonly transcript: readonly TranscriptMessage[]; // { id, text, originator: 'bot' | 'user', timestamp }
+  readonly transcript: readonly TranscriptMessage[]; // { id, text, originator: 'bot' | 'user', timestamp, interim? }
   readonly remoteStream: MediaStream | null;    // null once the call ends or fails
   readonly localStream: MediaStream | null;
 }
