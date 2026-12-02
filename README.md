@@ -59,6 +59,7 @@ interface WebRTCClientConfig {
   userId?: string;            // Optional user identifier
   pcConfig?: RTCConfiguration; // WebRTC peer connection config
   captureAudio?: boolean;     // Enable captureAudio event to receive raw MediaStream
+  callClient?: string;        // Client identifier sent in X-VG-CALL-CLIENT INVITE header (default: 'click-to-call-sdk')
   realtimeTranscription?: boolean; // INVITE announces X-VG-C2C-Transcript: 2; delivers transcriptionUpdate instead of transcription
 }
 ```

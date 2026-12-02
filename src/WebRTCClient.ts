@@ -36,6 +36,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		// Initialize managers
 		this.configManager = new ConfigManager(config.endpointUrl, config?.userId || undefined);
 		this.sipManager = new SipManager();
+		this.sipManager.setCallClient(config.callClient);
 		this.sipManager.setRealtimeTranscription(config.realtimeTranscription === true);
 		this.sessionManager = new SessionManager(config.pcConfig);
 		this.audioManager = new AudioManager();
