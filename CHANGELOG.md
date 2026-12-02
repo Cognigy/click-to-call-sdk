@@ -1,3 +1,10 @@
+# [0.4.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.3.0...v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **sip:** send X-VG-CALL-CLIENT header on INVITE (CGY-52199) ([#20](https://github.com/Cognigy/click-to-call-sdk/issues/20)) ([5ec47d3](https://github.com/Cognigy/click-to-call-sdk/commit/5ec47d39bbc1ed6d4b4e34ef4139a5e5ba900e6b))
+
 # [0.3.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.2.3...v0.3.0) (2026-12-02)
 
 
