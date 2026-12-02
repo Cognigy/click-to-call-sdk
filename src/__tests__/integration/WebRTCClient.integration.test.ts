@@ -140,7 +140,20 @@ describe('WebRTCClient Integration Tests', () => {
 			await client.startCall();
 
 			expect(mockUA.call).toHaveBeenCalledWith('endpoint-1', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc', 'X-Organisation-Id: test-org-id', 'X-Project-Id: test-project-id', 'X-Endpoint-Id: endpoint-1'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk', 'X-Organisation-Id: test-org-id', 'X-Project-Id: test-project-id', 'X-Endpoint-Id: endpoint-1'],
+			}));
+		});
+
+		it('should pass custom callClient in X-VG-CALL-CLIENT INVITE header', async () => {
+			await client.destroy();
+			client = new WebRTCClient({ ...mockWebRTCClientConfig, callClient: 'interaction-panel' });
+			await client.connect();
+			mockUA = (client as any).sipManager.getUserAgent();
+
+			await client.startCall();
+
+			expect(mockUA.call).toHaveBeenCalledWith('app-00000000-0000-0000-0000-000000000002', expect.objectContaining({
+				extraHeaders: ['X-VG-CALL-CLIENT: interaction-panel', 'X-Organisation-Id: test-org-id', 'X-Project-Id: test-project-id'],
 			}));
 		});
 
@@ -167,7 +180,7 @@ describe('WebRTCClient Integration Tests', () => {
 			await client.startCall();
 
 			expect(mockUA.call).toHaveBeenCalledWith('app-00000000-0000-0000-0000-000000000002', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc', 'X-Organisation-Id: test-org-id', 'X-Project-Id: test-project-id'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk', 'X-Organisation-Id: test-org-id', 'X-Project-Id: test-project-id'],
 			}));
 		});
 

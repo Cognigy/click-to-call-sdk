@@ -161,7 +161,7 @@ describe('SipManager', () => {
 					sessionId: expect.any(String),
 				},
 				mediaConstraints: { audio: true, video: false },
-				extraHeaders: ['X-Source: webrtc'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk'],
 				pcConfig: undefined,
 			});
 		});
@@ -228,7 +228,42 @@ describe('SipManager', () => {
 			sipManager.call('app-123');
 
 			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk'],
+			}));
+		});
+
+		it('sends a custom X-VG-CALL-CLIENT header when configured', async () => {
+			sipManager = new SipManager();
+			sipManager.setCallClient('interaction-panel');
+			sipManager.initialize(mockClientConfig, mockSettings);
+			mockUA = sipManager.getUserAgent() as unknown as MockUA;
+			await startAndRegister();
+
+			sipManager.call('app-123');
+
+			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
+				extraHeaders: ['X-VG-CALL-CLIENT: interaction-panel'],
+			}));
+		});
+
+		it('sanitizes control characters and falls back to default when callClient is blank', async () => {
+			sipManager = new SipManager();
+			sipManager.setCallClient('  interaction-panel\r\nX-Injected: bad  ');
+			sipManager.initialize(mockClientConfig, mockSettings);
+			mockUA = sipManager.getUserAgent() as unknown as MockUA;
+			await startAndRegister();
+
+			sipManager.call('app-123');
+
+			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
+				extraHeaders: ['X-VG-CALL-CLIENT: interaction-panelX-Injected: bad'],
+			}));
+
+			sipManager.setCallClient('   \r\n  ');
+			sipManager.call('app-123');
+
+			expect(mockUA.call).toHaveBeenLastCalledWith('app-123', expect.objectContaining({
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk'],
 			}));
 		});
 
@@ -242,7 +277,7 @@ describe('SipManager', () => {
 			sipManager.call('app-123');
 
 			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc', 'X-VG-C2C-Transcript: 2'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk', 'X-VG-C2C-Transcript: 2'],
 			}));
 		});
 
@@ -258,7 +293,7 @@ describe('SipManager', () => {
 			sipManager.call('endpoint-1');
 
 			expect(mockUA.call).toHaveBeenCalledWith('endpoint-1', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc', 'X-Organisation-Id: org-1', 'X-Project-Id: proj-1', 'X-Endpoint-Id: endpoint-1'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk', 'X-Organisation-Id: org-1', 'X-Project-Id: proj-1', 'X-Endpoint-Id: endpoint-1'],
 			}));
 		});
 
@@ -274,7 +309,7 @@ describe('SipManager', () => {
 			sipManager.call('app-123');
 
 			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc', 'X-Organisation-Id: org-1', 'X-Project-Id: proj-1'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk', 'X-Organisation-Id: org-1', 'X-Project-Id: proj-1'],
 			}));
 		});
 
@@ -327,7 +362,7 @@ describe('SipManager', () => {
 			sipManager.call('app-123');
 
 			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
-				extraHeaders: ['X-Source: webrtc'],
+				extraHeaders: ['X-VG-CALL-CLIENT: click-to-call-sdk'],
 			}));
 		});
 	});

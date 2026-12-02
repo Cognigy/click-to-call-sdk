@@ -15,10 +15,13 @@ import type {
 } from './types/internal.js';
 import { randomId } from './utils/helpers.js';
 
+const DEFAULT_CALL_CLIENT = 'click-to-call-sdk';
+
 export class SipManager extends SDKEventEmitter {
 	private ua: IUA | null = null;
 	private pcConfig?: RTCConfiguration;
 	private identityHeaders: string[] = [];
+	private callClient = DEFAULT_CALL_CLIENT;
 	private realtimeTranscription = false;
 	private state: SipManagerState = {
 		ua: null,
@@ -26,6 +29,15 @@ export class SipManager extends SDKEventEmitter {
 		registered: false,
 		connecting: false,
 	};
+
+	/**
+	 * Set the client identifier sent in the `X-VG-CALL-CLIENT` INVITE header.
+	 * Strips control characters to prevent SIP header injection and falls back to the SDK default when blank.
+	 */
+	setCallClient(client?: string): void {
+		const sanitized = client?.replace(/[^\x20-\x7e]/g, '').trim();
+		this.callClient = sanitized || DEFAULT_CALL_CLIENT;
+	}
 
 	/**
 	 * Announce the realtime transcript contract in every INVITE (`X-VG-C2C-Transcript: 2`). Voice Gateway then
@@ -220,7 +232,7 @@ export class SipManager extends SDKEventEmitter {
 				mediaConstraints: { audio: true, video: false },
 				pcConfig: this.pcConfig,
 				extraHeaders: [
-					'X-Source: webrtc',
+					`X-VG-CALL-CLIENT: ${this.callClient}`,
 					...this.identityHeaders,
 					...(this.realtimeTranscription ? ['X-VG-C2C-Transcript: 2'] : []),
 				],
