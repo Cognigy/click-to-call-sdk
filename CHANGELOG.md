@@ -1,3 +1,10 @@
+# [0.3.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.2.3...v0.3.0) (2026-12-02)
+
+
+### Features
+
+* **sdk:** realtimeTranscription option and transcriptionUpdate event (CGY-51557) ([#19](https://github.com/Cognigy/click-to-call-sdk/issues/19)) ([04724c2](https://github.com/Cognigy/click-to-call-sdk/commit/04724c28602947b6947b472e01a691cd71c6adea))
+
 ## [0.2.3](https://github.com/Cognigy/click-to-call-sdk/compare/v0.2.2...v0.2.3) (2026-11-09)
 
 
