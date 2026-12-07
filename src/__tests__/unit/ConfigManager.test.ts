@@ -290,6 +290,88 @@ describe('ConfigManager', () => {
 		});
 	});
 
+	describe('fetchCallTicket', () => {
+		const runtime = (sipInfo: Record<string, unknown> = {}) => ({
+			ok: true,
+			status: 200,
+			json: () =>
+				Promise.resolve({
+					...mockEndpointConfig,
+					endpointSettings: {
+						...mockEndpointConfig.endpointSettings,
+						endpointId: 'endpoint-1',
+						sipConnectivityInfo: { wsUri: 'wss://sip.example.com:8443', ...sipInfo },
+					},
+				}),
+		});
+
+		it('fetches the handshake with the URL-encoded userId, appended to an existing query', async () => {
+			configManager = new ConfigManager(`${mockEndpointUrl}?lang=en`, 'a b&c=d');
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime()).mockResolvedValueOnce(runtime({ callTicket: 'h.p.s', userId: 'a b&c=d' }));
+			await configManager.fetchConfig();
+
+			expect(await configManager.fetchCallTicket()).toBe('h.p.s');
+
+			expect(vi.mocked(fetch).mock.calls[1][0]).toBe(`${mockEndpointUrl}?lang=en&userId=a%20b%26c%3Dd`);
+		});
+
+		it('never caches: every call fetches a new ticket, and the cached config keeps no ticket', async () => {
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime())
+				.mockResolvedValueOnce(runtime({ callTicket: 't1' }))
+				.mockResolvedValueOnce(runtime({ callTicket: 't2' }));
+			await configManager.fetchConfig();
+
+			expect(await configManager.fetchCallTicket()).toBe('t1');
+			expect(await configManager.fetchCallTicket()).toBe('t2');
+			expect(configManager.getConfig()?.endpointSettings.sipConnectivityInfo.callTicket).toBeUndefined();
+		});
+
+		it('makes the userId the ticket is bound to the From user, and asks for it again next time', async () => {
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime())
+				.mockResolvedValue(runtime({ callTicket: 't', userId: 'stored-test-caller' }));
+			await configManager.fetchConfig();
+
+			await configManager.fetchCallTicket();
+			expect(configManager.getSipCredentials().userId).toBe('stored-test-caller');
+
+			await configManager.fetchCallTicket();
+			expect(vi.mocked(fetch).mock.calls[2][0]).toBe(`${mockEndpointUrl}?userId=stored-test-caller`);
+		});
+
+		it('resolves an empty ticket when the endpoint issues none', async () => {
+			global.fetch = vi.fn().mockResolvedValue(runtime());
+			await configManager.fetchConfig();
+
+			expect(await configManager.fetchCallTicket()).toBe('');
+			expect(configManager.getSipCredentials().userId).toBe(mockUserId);
+		});
+
+		it('fetches nothing for a legacy endpoint', async () => {
+			global.fetch = vi.fn().mockResolvedValue(mockFetchResponses.success);
+			await configManager.fetchConfig();
+
+			expect(await configManager.fetchCallTicket()).toBe('');
+			expect(fetch).toHaveBeenCalledTimes(1);
+		});
+
+		it('rejects when the handshake is refused (issuance limit)', async () => {
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime()).mockResolvedValueOnce({ ok: false, status: 429, statusText: 'Too Many Requests' });
+			await configManager.fetchConfig();
+
+			await expect(configManager.fetchCallTicket()).rejects.toThrow('Call ticket fetch failed: Failed to fetch config: 429 Too Many Requests');
+		});
+
+		it('drops the bound userId on setUserId()', async () => {
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime()).mockResolvedValue(runtime({ callTicket: 't', userId: 'stored-test-caller' }));
+			await configManager.fetchConfig();
+			await configManager.fetchCallTicket();
+
+			configManager.setUserId('someone-else');
+
+			expect(configManager.getSipCredentials().userId).toBe('someone-else');
+		});
+	});
+
 	describe('getCallTarget', () => {
 		it('dials app-<applicationSid> when the config has no endpointId (legacy endpoint)', async () => {
 			global.fetch = vi.fn().mockResolvedValue(mockFetchResponses.success);

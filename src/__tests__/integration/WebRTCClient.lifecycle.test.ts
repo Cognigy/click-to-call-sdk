@@ -532,6 +532,143 @@ describe('WebRTCClient call lifecycle', () => {
 		});
 	});
 
+	describe('call ticket (Voice Gateway FedRAMP profile)', () => {
+		const runtimeConfig = (sipInfo: Record<string, unknown>) => ({
+			...mockEndpointConfig,
+			endpointSettings: {
+				...mockEndpointConfig.endpointSettings,
+				endpointId: 'endpoint-1',
+				sipConnectivityInfo: { wsUri: 'wss://sip.example.com:8443', ...sipInfo },
+			},
+		});
+		const ok = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+
+		/** Like service-endpoint: a runtime endpoint mints a fresh ticket only for a handshake with ?userId=. */
+		const ticketingEndpoint = (sub?: string) => {
+			let issued = 0;
+			global.fetch = vi.fn(async (url: string) => {
+				const userId = new URL(url).searchParams.get('userId');
+				return ok(userId === null ? runtimeConfig({}) : runtimeConfig({ callTicket: `ticket-${++issued}`, userId: sub ?? userId }));
+			}) as any;
+		};
+		const fetchedUserIds = () => vi.mocked(fetch).mock.calls.map(([url]) => new URL(url as string).searchParams.get('userId'));
+		const sentTickets = () =>
+			ua.instances.flatMap((u) => u.call.mock.calls.map(([, opts]: any) => opts.extraHeaders.find((h: string) => h.startsWith('X-VG-Call-Ticket'))));
+
+		it('connect() fetches a ticket with ?userId= and the INVITE carries it; loadConfig() mints none', async () => {
+			ticketingEndpoint();
+			create();
+			await client.loadConfig();
+			expect(fetchedUserIds()).toEqual([null]);
+
+			await ring();
+
+			expect(fetchedUserIds()).toEqual([null, 'test-user-123']);
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1']);
+		});
+
+		it('calls as the userId the ticket is bound to, because Voice Gateway refuses any other From user', async () => {
+			ticketingEndpoint('stored-test-caller');
+			create();
+
+			await ring();
+
+			expect(lastUA().config.uri).toBe('sip:stored-test-caller@sip.example.com');
+		});
+
+		it('fetches a fresh ticket for each call on a reused UA, because a ticket is single use', async () => {
+			ticketingEndpoint('stored-test-caller');
+			create();
+			(await ring()).simulateEnded();
+
+			await client.startCall();
+			await vi.advanceTimersByTimeAsync(20);
+
+			expect(ua.instances).toHaveLength(1);
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1', 'X-VG-Call-Ticket: ticket-2']);
+			// The second ticket is asked for the userId the UA already calls as
+			expect(fetchedUserIds()).toEqual([null, 'test-user-123', 'stored-test-caller']);
+			expect(client.getState().status).toBe('ringing');
+		});
+
+		it('fetches a fresh ticket for each connect with disconnectAfterCall', async () => {
+			ticketingEndpoint();
+			create({ disconnectAfterCall: true });
+			(await ring()).simulateEnded();
+
+			await ring();
+
+			expect(ua.instances).toHaveLength(2);
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1', 'X-VG-Call-Ticket: ticket-2']);
+		});
+
+		it('places one INVITE when startCall() is called again while the ticket is in flight', async () => {
+			ticketingEndpoint();
+			create();
+			(await ring()).simulateEnded();
+
+			const a = client.startCall();
+			const b = client.startCall();
+			await Promise.all([a, b]);
+			await vi.advanceTimersByTimeAsync(20);
+
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1', 'X-VG-Call-Ticket: ticket-2']);
+		});
+
+		it('dials nothing when endCall() lands while the ticket for a reused UA is in flight', async () => {
+			ticketingEndpoint();
+			create();
+			(await ring()).simulateEnded();
+			let release!: () => void;
+			const answered = vi.mocked(fetch).getMockImplementation() as (url: string) => Promise<unknown>;
+			global.fetch = vi.fn((url: string) => new Promise((resolve) => (release = () => resolve(answered(url))))) as any;
+
+			const call = client.startCall();
+			const settled = expect(call).rejects.toThrow('Failed to start call: Canceled');
+			await client.endCall();
+			release();
+			await settled;
+
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1']);
+			expect(client.getState().endInfo?.cause).toBe('Canceled');
+		});
+
+		it('fails the connect with CONFIG_FETCH_FAILED and opens no socket when the ticket is refused (429)', async () => {
+			global.fetch = vi.fn(async (url: string) =>
+				new URL(url).searchParams.has('userId') ? { ok: false, status: 429, statusText: 'Too Many Requests' } : ok(runtimeConfig({}))
+			) as any;
+			create();
+
+			await expect(client.connect()).rejects.toThrow(/^Failed to connect: Call ticket fetch failed/);
+
+			expect(client.getState()).toMatchObject({ status: 'failed', endInfo: { cause: 'CONFIG_FETCH_FAILED' } });
+			expect(ua.instances).toHaveLength(0);
+		});
+
+		it('fails a call on a reused UA with CONFIG_FETCH_FAILED when its ticket is refused, and keeps the UA', async () => {
+			ticketingEndpoint();
+			create();
+			(await ring()).simulateEnded();
+			global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 429, statusText: 'Too Many Requests' });
+
+			await expect(client.startCall()).rejects.toThrow(/^Failed to start call: Call ticket fetch failed/);
+
+			expect(client.getState()).toMatchObject({ status: 'failed', endInfo: { cause: 'CONFIG_FETCH_FAILED' } });
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1']);
+			expect(client.isConnected()).toBe(true);
+		});
+
+		it('fetches no ticket for a legacy endpoint', async () => {
+			create();
+			const session = await ring();
+			session.simulateEnded();
+			await client.startCall();
+
+			expect(fetch).toHaveBeenCalledTimes(1);
+			expect(sentTickets()).toEqual([undefined, undefined]);
+		});
+	});
+
 	describe('connect failures', () => {
 		it('connect with invalid SIP config fails with CONFIG_INVALID', async () => {
 			respondWith({

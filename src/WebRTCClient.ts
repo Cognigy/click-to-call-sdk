@@ -48,6 +48,14 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 	private setupTimer: ReturnType<typeof setTimeout> | null = null;
 	/** Session whose events drive the state; events from any other session are ignored. */
 	private currentSessionId: string | null = null;
+	/** Bumped by every new call attempt, so a late call ticket cannot dial for a newer attempt. */
+	private callAttempt = 0;
+	/**
+	 * Call ticket connect() fetched for the first INVITE ('' when the endpoint issues none). Null once spent, so
+	 * startCall() on a reused UA fetches a fresh one: a ticket is single use.
+	 */
+	private nextCallTicket: string | null = null;
+	private startingCall: Promise<void> | null = null;
 
 	constructor(config: WebRTCClientConfig) {
 		super();
@@ -203,6 +211,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 
 	/** Reset the state for a new call and arm the setup timer. */
 	private beginCall(): void {
+		this.callAttempt++;
 		this.currentSessionId = null;
 		this.callStateStore.startCall();
 		this.startSetupTimer();
@@ -398,6 +407,12 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 			if (!this.configManager.isActive()) {
 				throw new Error('WebRTC widget is not active in the configuration');
 			}
+			// Before the UA exists, because the ticket's userId becomes the From user
+			cause = SDK_END_CAUSES.CONFIG_FETCH_FAILED;
+			const callTicket = await abortable(this.configManager.fetchCallTicket());
+			if (aborted) {
+				throw abortError ?? new Error(CANCELED);
+			}
 			cause = CONNECTION_ERROR;
 
 			const sipCredentials = this.configManager.getSipCredentials();
@@ -441,6 +456,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 				throw abortError ?? new Error(CANCELED);
 			}
 			this.isInitialized = true;
+			this.nextCallTicket = callTicket;
 		} catch (error) {
 			// Whoever aborted has already torn down and set the state
 			if (!aborted) {
@@ -489,10 +505,10 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 	}
 
 	/**
-	 * Start a call. No-op while a session is live. On a connected client after
-	 * an earlier call (no new connect()), resets the state and arms the setup
-	 * timer like connect() does. Does not re-check the connection:
-	 * JsSIP dials and reconnects the transport itself.
+	 * Start a call. No-op while a session is live; while a call is being placed it returns that promise. On a
+	 * connected client after an earlier call (no new connect()), resets the state and arms the setup timer like
+	 * connect() does, and fetches a fresh call ticket first (runtime endpoints). Does not re-check the
+	 * connection: JsSIP dials and reconnects the transport itself.
 	 */
 	async startCall(): Promise<void> {
 		if (!this.isInitialized) {
@@ -502,13 +518,47 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		if (this.sessionManager.getRawSession()) {
 			return;
 		}
+		if (this.startingCall) {
+			return this.startingCall;
+		}
 
 		if (this.callStateStore.getState().status !== 'connecting') {
 			this.beginCall();
 		}
 
+		const promise = this.dial().finally(() => {
+			if (this.startingCall === promise) {
+				this.startingCall = null;
+			}
+		});
+		this.startingCall = promise;
+		return promise;
+	}
+
+	private async dial(): Promise<void> {
+		let callTicket = this.nextCallTicket;
+		this.nextCallTicket = null;
+
+		if (callTicket === null && this.configManager.isRuntimeEndpoint()) {
+			const attempt = this.callAttempt;
+			// endCall(), disconnect() or the setup timeout may end this attempt while the ticket is in flight
+			const ended = () => attempt !== this.callAttempt || !this.isInitialized || this.callStateStore.getState().status !== 'connecting';
+			try {
+				callTicket = await this.configManager.fetchCallTicket();
+			} catch (error) {
+				const message = error instanceof Error ? error.message : 'Unknown error';
+				if (!ended()) {
+					this.endCallState('failed', 'local', SDK_END_CAUSES.CONFIG_FETCH_FAILED, message);
+				}
+				throw new Error(`Failed to start call: ${message}`);
+			}
+			if (ended()) {
+				throw new Error(`Failed to start call: ${this.callStateStore.getState().endInfo?.cause ?? CANCELED}`);
+			}
+		}
+
 		try {
-			this.sipManager.call(this.configManager.getCallTarget());
+			this.sipManager.call(this.configManager.getCallTarget(), { callTicket: callTicket ?? undefined });
 		} catch (error) {
 			const message = error instanceof Error ? error.message : 'Unknown error';
 			this.endCallState('failed', 'local', INTERNAL_ERROR, message);
