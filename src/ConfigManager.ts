@@ -10,6 +10,8 @@ export class ConfigManager {
 	private readonly endpointUrl: string;
 	private userId: string;
 	private userProvidedId: boolean;
+	/** The `sub` of the last call ticket: the From user while set, because Voice Gateway refuses any other. */
+	private ticketUserId: string | null = null;
 	private inFlight: Promise<EndpointConfig> | null = null;
 	/** Bumped by clearConfig(); a response from an older generation is not cached. */
 	private generation = 0;
@@ -44,18 +46,7 @@ export class ConfigManager {
 
 	private async requestConfig(generation: number): Promise<EndpointConfig> {
 		try {
-			const response = await withTimeout(
-				fetch(this.endpointUrl, {
-					method: 'GET',
-				}),
-				10000 // 10 second timeout
-			);
-
-			if (!response.ok) {
-				throw new Error(`Failed to fetch config: ${response.status} ${response.statusText}`);
-			}
-
-			const config = await response.json();
+			const config = await this.getJson(this.endpointUrl);
 
 			// Cleared while in flight: hand the result back, don't cache it
 			if (generation !== this.generation) {
@@ -76,6 +67,50 @@ export class ConfigManager {
 	}
 
 	/**
+	 * Fetch a single-use call ticket for the next INVITE of a runtime endpoint: the same handshake, with
+	 * `?userId=`. Never cached, because a ticket is spent by one INVITE and expires after 120 s. Leaves the
+	 * cached config alone, so a widget keeps rendering it. The handshake binds the ticket to a userId (its
+	 * `sub`, usually the one sent), which becomes the From user.
+	 *
+	 * Resolves '' for a legacy endpoint and when the endpoint issues no ticket (the feature is off).
+	 * Needs a loaded config.
+	 */
+	async fetchCallTicket(): Promise<string> {
+		if (!this.isRuntimeEndpoint()) {
+			return '';
+		}
+		const userId = this.ticketUserId ?? this.userId;
+		const separator = this.endpointUrl.includes('?') ? '&' : '?';
+		try {
+			const config = await this.getJson(`${this.endpointUrl}${separator}userId=${encodeURIComponent(userId)}`);
+			const { callTicket, userId: sub } = config?.endpointSettings?.sipConnectivityInfo ?? {};
+			// setUserId() or clearConfig() while in flight: the answer belongs to another identity
+			if (sub && (this.ticketUserId ?? this.userId) === userId) {
+				this.ticketUserId = sub;
+			}
+			return typeof callTicket === 'string' ? callTicket : '';
+		} catch (error) {
+			throw new Error(`Call ticket fetch failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+		}
+	}
+
+	/** GET as a simple CORS request (no custom headers, so no preflight). */
+	private async getJson(url: string): Promise<any> {
+		const response = await withTimeout(
+			fetch(url, {
+				method: 'GET',
+			}),
+			10000 // 10 second timeout
+		);
+
+		if (!response.ok) {
+			throw new Error(`Failed to fetch config: ${response.status} ${response.statusText}`);
+		}
+
+		return response.json();
+	}
+
+	/**
 	 * Override the SIP user id. Wins over the constructor value and over the
 	 * id generated during fetch.
 	 */
@@ -85,6 +120,7 @@ export class ConfigManager {
 		}
 		this.userId = id;
 		this.userProvidedId = true;
+		this.ticketUserId = null;
 	}
 
 	/**
@@ -113,10 +149,11 @@ export class ConfigManager {
 
 		const sipInfo = this.config.endpointSettings.sipConnectivityInfo;
 		const runtime = this.isRuntimeEndpoint();
+		const userId = this.ticketUserId ?? this.userId;
 
 		return {
-			fullUsername: `${this.userId ?? ''}@${sipInfo.realm}`,
-			userId: this.userId,
+			fullUsername: `${userId ?? ''}@${sipInfo.realm}`,
+			userId,
 			password: sipInfo.password,
 			username: sipInfo.username,
 			wsUri: sipInfo.wsUri,
@@ -129,7 +166,7 @@ export class ConfigManager {
 	}
 
 	/** The handshake sends endpointId for legacy endpoints too, so the missing SIP credentials decide. */
-	private isRuntimeEndpoint(): boolean {
+	isRuntimeEndpoint(): boolean {
 		if (!this.config) {
 			throw new Error('Configuration not loaded');
 		}
@@ -192,6 +229,7 @@ export class ConfigManager {
 	clearConfig(): void {
 		this.config = null;
 		this.inFlight = null;
+		this.ticketUserId = null;
 		this.generation++;
 	}
 

@@ -47,6 +47,9 @@ Don't relax these without an explicit decision; each has a regression test.
   over it).
 - `SessionManager` rejects inbound SIP REFER and Replaces: there is no transfer UI, and
   accepting Replaces would auto-answer with the microphone.
+- A call ticket (`X-VG-Call-Ticket`) is single use: every INVITE gets a freshly fetched one,
+  and the From user is the userId the ticket is bound to. `loadConfig()` never asks for one
+  (no `?userId=`), so rendering the widget does not count against the issuance limit.
 
 ## Adding to the SDK
 

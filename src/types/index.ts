@@ -60,7 +60,10 @@ export interface WebrtcWidgetConfig {
 }
 
 export interface SipConnectivityInfo {
+	/** Caller identity the endpoint bound the call ticket to (its `sub`). The SDK uses it as the SIP From user. */
 	userId?: string;
+	/** Single-use call ticket (compact JWS, valid 120 s) for runtime endpoints, sent as `X-VG-Call-Ticket`. Only in a handshake made with `?userId=`. */
+	callTicket?: string;
 	username: string;
 	applicationSid: string;
 	password: string;

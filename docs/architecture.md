@@ -66,17 +66,18 @@ The **orchestrator**. It owns the managers and the `CallStateStore` and wires th
 
 0. Resets the state to `connecting` and arms the setup timer (only if `callSetupTimeoutMs` is set).
 1. `ConfigManager.fetchConfig()` — fetches endpoint settings from the server (cached; shared with `loadConfig()`).
-2. `ConfigManager.getSipCredentials()` — extracts SIP credentials + derives `fullUsername`.
-3. `SipManager.initialize(credentials, settings)` — creates the JsSIP User Agent.
-4. `SipManager.start()` — opens the WebSocket to the SIP server. The UA never sends REGISTER; legacy calls are digest-challenged on the INVITE.
-5. Waits for the `connected` event (with 15s timeout).
+2. `ConfigManager.fetchCallTicket()` — runtime endpoints only: the same handshake again with `?userId=`, never cached. Under the Voice Gateway FedRAMP profile it returns a single-use call ticket (`sipConnectivityInfo.callTicket`, valid 120 s) bound to a userId (`sipConnectivityInfo.userId`), which becomes the From user. A refused handshake (for example 429 from the issuance limit) fails with `CONFIG_FETCH_FAILED`.
+3. `ConfigManager.getSipCredentials()` — extracts SIP credentials + derives `fullUsername`.
+4. `SipManager.initialize(credentials, settings)` — creates the JsSIP User Agent.
+5. `SipManager.start()` — opens the WebSocket to the SIP server. The UA never sends REGISTER; legacy calls are digest-challenged on the INVITE.
+6. Waits for the `connected` event (with 15s timeout).
 
 Failures reject with `Failed to connect: …` and set the state to `failed` with an `SDK_END_CAUSES` cause (or `Connection Error`). `endCall()` / `disconnect()` before a session exists abort the pending `connect()` and end the state with cause `Canceled`.
 
 **Key flow — `startCall()`:**
 
-1. Retrieves `applicationSid` from config.
-2. Calls `SipManager.call('app-{applicationSid}')`.
+1. Takes the call ticket `connect()` fetched. A ticket is single use, so a later call on the same UA (no new `connect()`) fetches a fresh one first; a cancel or setup timeout while it is in flight dials nothing.
+2. Calls `SipManager.call(target, { callTicket })`: `app-{applicationSid}` for legacy endpoints, the bare `endpointId` for runtime ones. The ticket goes out as `X-VG-Call-Ticket`.
 3. JsSIP creates an RTCSession → `SessionManager.createSession()` handles it.
 4. Session events (ringing, answered, ended, etc.) bubble up through `WebRTCClient`.
 

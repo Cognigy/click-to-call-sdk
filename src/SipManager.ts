@@ -17,6 +17,9 @@ import type { DisconnectedInfo } from './types/index.js';
 
 const DEFAULT_CALL_CLIENT = 'click-to-call-sdk';
 
+/** Strips everything but printable ASCII so a value cannot inject further SIP headers. */
+const sanitizeHeaderValue = (value?: string): string => value?.replace(/[^\x20-\x7e]/g, '').trim() ?? '';
+
 export class SipManager extends SDKEventEmitter {
 	private ua: IUA | null = null;
 	private pcConfig?: RTCConfiguration;
@@ -34,8 +37,7 @@ export class SipManager extends SDKEventEmitter {
 	 * Strips control characters to prevent SIP header injection and falls back to the SDK default when blank.
 	 */
 	setCallClient(client?: string): void {
-		const sanitized = client?.replace(/[^\x20-\x7e]/g, '').trim();
-		this.callClient = sanitized || DEFAULT_CALL_CLIENT;
+		this.callClient = sanitizeHeaderValue(client) || DEFAULT_CALL_CLIENT;
 	}
 
 	/**
@@ -218,14 +220,16 @@ export class SipManager extends SDKEventEmitter {
 	}
 
 	/**
-	 * Make a call to the specified number
+	 * Make a call to the specified number. `callTicket` (runtime endpoints) goes out as `X-VG-Call-Ticket`;
+	 * it is single use, so pass it for one INVITE only.
 	 */
-	call(number: string, originalNumber?: string): void {
+	call(number: string, { originalNumber, callTicket }: { originalNumber?: string; callTicket?: string } = {}): void {
 		if (!this.ua) {
 			throw new Error('SIP manager not initialized');
 		}
 
 		console.log(`Making call to: ${number}`);
+		const ticket = sanitizeHeaderValue(callTicket);
 
 		try {
 			this.ua.call(number, {
@@ -239,6 +243,7 @@ export class SipManager extends SDKEventEmitter {
 				extraHeaders: [
 					`X-VG-CALL-CLIENT: ${this.callClient}`,
 					...this.identityHeaders,
+					...(ticket ? [`X-VG-Call-Ticket: ${ticket}`] : []),
 					...(this.realtimeTranscription ? ['X-VG-C2C-Transcript: 2'] : []),
 				],
 			});
