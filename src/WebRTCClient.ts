@@ -189,7 +189,15 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 	private endCallState(status: 'ended' | 'failed', originator: CallEndInfo['originator'], cause: string, description: string | null = null): void {
 		this.clearSetupTimer();
 		this.currentSessionId = null;
-		this.callStateStore.update({ status, endInfo: { originator, cause, description } });
+		const existingSession = this.callStateStore.getState().session;
+		const session = existingSession ? { ...existingSession, status } : null;
+		this.callStateStore.update({
+			status,
+			session,
+			endInfo: { originator, cause, description },
+			remoteStream: null,
+			localStream: null,
+		});
 	}
 
 	/** Stop audio, sessions and the UA; keeps every listener for the next call. */

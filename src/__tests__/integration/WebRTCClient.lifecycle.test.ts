@@ -233,9 +233,33 @@ describe('WebRTCClient call lifecycle', () => {
 			lastUA().emit('disconnected', { code: 1006 });
 
 			expect(client.getState().status).toBe('ended');
+			expect(client.getState().session?.status).toBe('ended');
 			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'Connection Error', description: null });
 			expect(lastUA().stop).toHaveBeenCalled();
 			expect(client.isConnected()).toBe(false);
+		});
+
+		it('disconnect while answered clears active streams and marks session ended', async () => {
+			create();
+			const session = await ring();
+			session.simulatePeerConnection();
+			session._connection.getReceivers.mockReturnValue([{ track: { kind: 'audio' } }]);
+			session._connection.getSenders.mockReturnValue([{ track: { kind: 'audio' } }]);
+			session._connection.dispatch('track', {});
+			session.simulateAccepted();
+
+			expect(client.getState().status).toBe('answered');
+			expect(client.getState().remoteStream).not.toBeNull();
+			expect(client.getState().localStream).not.toBeNull();
+
+			lastUA().emit('disconnected', { code: 1006 });
+
+			expect(client.getState().status).toBe('ended');
+			expect(client.getState().session?.status).toBe('ended');
+			expect(client.getState().remoteStream).toBeNull();
+			expect(client.getState().localStream).toBeNull();
+			expect(client.getRemoteStream()).toBeNull();
+			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'Connection Error', description: null });
 		});
 
 		it('disconnect before a session is ignored', async () => {
