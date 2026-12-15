@@ -371,6 +371,21 @@ describe('ConfigManager', () => {
 			await expect(configManager.fetchCallTicket()).rejects.toThrow('Call ticket fetch failed: Failed to fetch config: 429 Too Many Requests');
 		});
 
+		it('does not adopt the bound userId of a ticket that was in flight across clearConfig()', async () => {
+			let answer!: (value: unknown) => void;
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime()).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+			await configManager.fetchConfig();
+			const ticket = configManager.fetchCallTicket();
+
+			configManager.clearConfig();
+			answer(runtime({ callTicket: 't', userId: 'stored-test-caller' }));
+			await ticket;
+
+			global.fetch = vi.fn().mockResolvedValue(runtime());
+			await configManager.fetchConfig();
+			expect(configManager.getSipCredentials().userId).toBe(mockUserId);
+		});
+
 		it('drops the bound userId on setUserId()', async () => {
 			global.fetch = vi.fn().mockResolvedValueOnce(runtime()).mockResolvedValue(runtime({ callTicket: 't', userId: 'stored-test-caller' }));
 			await configManager.fetchConfig();

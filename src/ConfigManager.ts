@@ -80,6 +80,7 @@ export class ConfigManager {
 			return '';
 		}
 		const userId = this.ticketUserId ?? this.userId;
+		const generation = this.generation;
 		try {
 			// URL-aware, so a #fragment cannot swallow userId and an existing userId is replaced, not duplicated
 			const url = new URL(this.endpointUrl, globalThis.location?.href);
@@ -87,7 +88,7 @@ export class ConfigManager {
 			const config = await this.getJson(url.href);
 			const { callTicket, userId: sub } = config?.endpointSettings?.sipConnectivityInfo ?? {};
 			// setUserId() or clearConfig() while in flight: the answer belongs to another identity
-			if (sub && (this.ticketUserId ?? this.userId) === userId) {
+			if (sub && generation === this.generation && (this.ticketUserId ?? this.userId) === userId) {
 				this.ticketUserId = sub;
 			}
 			return typeof callTicket === 'string' ? callTicket : '';
