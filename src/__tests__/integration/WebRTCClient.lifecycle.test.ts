@@ -626,6 +626,32 @@ describe('WebRTCClient call lifecycle', () => {
 			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1', 'X-VG-Call-Ticket: ticket-2']);
 		});
 
+		it('fetches a fresh ticket when startCall() comes more than 100 s after connect(), because a ticket expires after 120 s', async () => {
+			ticketingEndpoint();
+			// Without a setup timer, nothing tears the connected UA down while it waits
+			create({ callSetupTimeoutMs: undefined });
+			await connect();
+
+			await vi.advanceTimersByTimeAsync(100_001);
+			await client.startCall();
+			await vi.advanceTimersByTimeAsync(20);
+
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-2']);
+			expect(client.getState().status).toBe('ringing');
+		});
+
+		it('uses the ticket from connect() when startCall() follows within 100 s', async () => {
+			ticketingEndpoint();
+			create({ callSetupTimeoutMs: undefined });
+			await connect();
+
+			await vi.advanceTimersByTimeAsync(99_000);
+			await client.startCall();
+			await vi.advanceTimersByTimeAsync(20);
+
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1']);
+		});
+
 		it('places one INVITE when startCall() is called again while the ticket is in flight', async () => {
 			ticketingEndpoint();
 			create();

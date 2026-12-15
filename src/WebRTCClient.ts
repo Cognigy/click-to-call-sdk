@@ -29,6 +29,8 @@ import type {
 const CONNECTION_ERROR = 'Connection Error';
 const CANCELED = 'Canceled';
 const INTERNAL_ERROR = 'Internal Error';
+/** A call ticket is valid 120 s; past 100 s one is refetched, leaving room for clock skew and the INVITE's trip. */
+const CALL_TICKET_MAX_AGE_MS = 100_000;
 
 const isLive = (status: CallStatus) => status === 'connecting' || status === 'ringing' || status === 'answered';
 const isTerminal = (status: CallStatus) => status === 'ended' || status === 'failed';
@@ -55,6 +57,8 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 	 * startCall() on a reused UA fetches a fresh one: a ticket is single use.
 	 */
 	private nextCallTicket: string | null = null;
+	/** When nextCallTicket was fetched (ms epoch). */
+	private nextCallTicketAt = 0;
 	private startingCall: Promise<void> | null = null;
 
 	constructor(config: WebRTCClientConfig) {
@@ -465,6 +469,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 			}
 			this.isInitialized = true;
 			this.nextCallTicket = callTicket;
+			this.nextCallTicketAt = Date.now();
 		} catch (error) {
 			// Whoever aborted has already torn down and set the state
 			if (!aborted) {
@@ -544,7 +549,8 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 	}
 
 	private async dial(): Promise<void> {
-		let callTicket = this.nextCallTicket;
+		// A ticket connect() fetched too long ago may expire before the SBC checks it: fetch a fresh one instead
+		let callTicket = Date.now() - this.nextCallTicketAt < CALL_TICKET_MAX_AGE_MS ? this.nextCallTicket : null;
 		this.nextCallTicket = null;
 
 		if (callTicket === null && this.configManager.isRuntimeEndpoint()) {
