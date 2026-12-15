@@ -312,7 +312,17 @@ describe('ConfigManager', () => {
 
 			expect(await configManager.fetchCallTicket()).toBe('h.p.s');
 
-			expect(vi.mocked(fetch).mock.calls[1][0]).toBe(`${mockEndpointUrl}?lang=en&userId=a%20b%26c%3Dd`);
+			expect(vi.mocked(fetch).mock.calls[1][0]).toBe(`${mockEndpointUrl}?lang=en&userId=a+b%26c%3Dd`);
+		});
+
+		it('puts userId in the query, not in a #fragment, and replaces an existing userId', async () => {
+			configManager = new ConfigManager(`${mockEndpointUrl}?userId=stale#widget`, mockUserId);
+			global.fetch = vi.fn().mockResolvedValueOnce(runtime()).mockResolvedValueOnce(runtime({ callTicket: 't' }));
+			await configManager.fetchConfig();
+
+			await configManager.fetchCallTicket();
+
+			expect(vi.mocked(fetch).mock.calls[1][0]).toBe(`${mockEndpointUrl}?userId=${mockUserId}#widget`);
 		});
 
 		it('never caches: every call fetches a new ticket, and the cached config keeps no ticket', async () => {
