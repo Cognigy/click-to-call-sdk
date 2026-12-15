@@ -76,7 +76,7 @@ Failures reject with `Failed to connect: …` and set the state to `failed` with
 
 **Key flow — `startCall()`:**
 
-1. Takes the call ticket `connect()` fetched. A ticket is single use, so a later call on the same UA (no new `connect()`) fetches a fresh one first; a cancel or setup timeout while it is in flight dials nothing.
+1. Takes the call ticket `connect()` fetched, unless it is older than 100 s (it expires after 120 s). A ticket is single use, so a later call on the same UA (no new `connect()`), or one after a stale ticket, fetches a fresh one first; a cancel or setup timeout while it is in flight dials nothing. If that ticket is bound to another userId than the UA's From user, the call fails with `CONFIG_FETCH_FAILED` and the consumer has to reconnect.
 2. Calls `SipManager.call(target, { callTicket })`: `app-{applicationSid}` for legacy endpoints, the bare `endpointId` for runtime ones. The ticket goes out as `X-VG-Call-Ticket`.
 3. JsSIP creates an RTCSession → `SessionManager.createSession()` handles it.
 4. Session events (ringing, answered, ended, etc.) bubble up through `WebRTCClient`.
