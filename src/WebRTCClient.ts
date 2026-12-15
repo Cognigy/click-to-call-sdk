@@ -219,6 +219,8 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		this.sessionManager.terminateAll();
 		this.sipManager.stop();
 		this.isInitialized = false;
+		// The attempt being placed is over: the next connect() + startCall() must dial, not return it
+		this.startingCall = null;
 	}
 
 	/** Reset the state for a new call and arm the setup timer. */

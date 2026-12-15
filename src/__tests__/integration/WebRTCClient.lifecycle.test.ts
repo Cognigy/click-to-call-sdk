@@ -683,6 +683,27 @@ describe('WebRTCClient call lifecycle', () => {
 			expect(client.getState().endInfo?.cause).toBe('Canceled');
 		});
 
+		it('dials a new call when connect() and startCall() follow an endCall() that landed while a ticket was in flight', async () => {
+			ticketingEndpoint();
+			create();
+			(await ring()).simulateEnded();
+			let release!: () => void;
+			const answered = vi.mocked(fetch).getMockImplementation() as (url: string) => Promise<unknown>;
+			vi.mocked(fetch).mockImplementationOnce(((url: string) => new Promise((resolve) => (release = () => resolve(answered(url))))) as any);
+
+			const cancelled = client.startCall();
+			const settled = expect(cancelled).rejects.toThrow('Failed to start call: Canceled');
+			await client.endCall();
+			await connect();
+			await client.startCall();
+			await vi.advanceTimersByTimeAsync(20);
+			release();
+			await settled;
+
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1', 'X-VG-Call-Ticket: ticket-2']);
+			expect(client.getState().status).toBe('ringing');
+		});
+
 		it('fails the connect with CONFIG_FETCH_FAILED and opens no socket when the ticket is refused (429)', async () => {
 			global.fetch = vi.fn(async (url: string) =>
 				new URL(url).searchParams.has('userId') ? { ok: false, status: 429, statusText: 'Too Many Requests' } : ok(runtimeConfig({}))
