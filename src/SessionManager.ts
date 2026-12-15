@@ -212,7 +212,8 @@ export class SessionManager extends SDKEventEmitter {
 					this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION, parsedData._transcription, sessionId);
 					return;
 				}
-				if (Object.hasOwn(parsedData, '_transcription_v2')) {
+				// biome-ignore lint/suspicious/noPrototypeBuiltins: Object.hasOwn needs Safari 15.4 / Chrome 93
+				if (Object.prototype.hasOwnProperty.call(parsedData, '_transcription_v2')) {
 					// A snapshot of one bubble (interim or final). Not an info message either; a malformed one is dropped.
 					const update = toTranscriptionUpdate(parsedData._transcription_v2);
 					if (update) this.emit(COGNIGY_WEBRTC_EVENTS.TRANSCRIPTION_UPDATE, update, sessionId);

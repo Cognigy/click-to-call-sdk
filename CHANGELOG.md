@@ -1,3 +1,10 @@
+# [0.5.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.4.0...v0.5.0) (2026-12-08)
+
+
+### Features
+
+* **client:** call state, lifecycle and config API for the click-to-call widget (CGY-41210) ([#12](https://github.com/Cognigy/click-to-call-sdk/issues/12)) ([43c4f26](https://github.com/Cognigy/click-to-call-sdk/commit/43c4f2674d66b82dca1bb9be97ccb2eafbade9df)), closes [click-to-call-widget#8](https://github.com/click-to-call-widget/issues/8) [click-to-call-widget#9](https://github.com/click-to-call-widget/issues/9)
+
 # [0.4.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.3.0...v0.4.0) (2026-12-02)
 
 
