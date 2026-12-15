@@ -615,6 +615,21 @@ describe('WebRTCClient call lifecycle', () => {
 			expect(client.getState().status).toBe('ringing');
 		});
 
+		it('fails a call on a reused UA with CONFIG_FETCH_FAILED when its ticket is bound to another userId than the UA calls as', async () => {
+			const subs = ['caller-a', 'caller-b'];
+			let issued = 0;
+			global.fetch = vi.fn(async (url: string) =>
+				new URL(url).searchParams.has('userId') ? ok(runtimeConfig({ callTicket: `ticket-${++issued}`, userId: subs[issued - 1] })) : ok(runtimeConfig({}))
+			) as any;
+			create();
+			(await ring()).simulateEnded();
+
+			await expect(client.startCall()).rejects.toThrow('Failed to start call: Call ticket is bound to userId caller-b, but this connection calls as caller-a');
+
+			expect(client.getState()).toMatchObject({ status: 'failed', endInfo: { cause: 'CONFIG_FETCH_FAILED' } });
+			expect(sentTickets()).toEqual(['X-VG-Call-Ticket: ticket-1']);
+		});
+
 		it('fetches a fresh ticket for each connect with disconnectAfterCall', async () => {
 			ticketingEndpoint();
 			create({ disconnectAfterCall: true });

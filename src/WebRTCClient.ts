@@ -59,6 +59,8 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 	private nextCallTicket: string | null = null;
 	/** When nextCallTicket was fetched (ms epoch). */
 	private nextCallTicketAt = 0;
+	/** The userId the UA was created with: its From user, which a call ticket must be bound to. */
+	private uaUserId: string | undefined;
 	private startingCall: Promise<void> | null = null;
 
 	constructor(config: WebRTCClientConfig) {
@@ -430,6 +432,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 			cause = CONNECTION_ERROR;
 
 			const sipCredentials = this.configManager.getSipCredentials();
+			this.uaUserId = sipCredentials.userId;
 			this.sipManager.initialize(
 				{
 					fullUsername: sipCredentials.fullUsername,
@@ -570,6 +573,13 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 			}
 			if (ended()) {
 				throw new Error(`Failed to start call: ${this.callStateStore.getState().endInfo?.cause ?? CANCELED}`);
+			}
+			// The From user is fixed when the UA is created; Voice Gateway refuses a ticket bound to anyone else
+			const ticketUserId = this.configManager.getSipCredentials().userId;
+			if (ticketUserId !== this.uaUserId) {
+				const message = `Call ticket is bound to userId ${ticketUserId}, but this connection calls as ${this.uaUserId}. Reconnect to call as ${ticketUserId}.`;
+				this.endCallState('failed', 'local', SDK_END_CAUSES.CONFIG_FETCH_FAILED, message);
+				throw new Error(`Failed to start call: ${message}`);
 			}
 		}
 
