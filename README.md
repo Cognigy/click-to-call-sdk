@@ -83,7 +83,7 @@ interface WebRTCClientConfig {
 | `connect()`             | Connect to the SIP server; starts a new call attempt (state `connecting`). Rejects on config or connection failure, on setup timeout, and when cancelled via `endCall()` / `disconnect()` |
 | `disconnect()`          | Disconnect from SIP server; cancels a pending `connect()` |
 | `connectAndCall()`      | Connect + start call in one step; rejects like `connect()`, also with `Failed to connect: <cause>` when cancelled or timed out after connecting but before dialing |
-| `startCall()`           | Start a call (must be connected first)       |
+| `startCall()`           | Start a call (must be connected first). For a second call on the same connection it fetches a fresh call ticket first (runtime endpoints) |
 | `endCall()`             | End the current call; also works while ringing and cancels a pending `connect()` |
 | `mute()` / `unmute()`   | Toggle microphone (requires an answered call) |
 | `sendInfo(text, data?)` | Send info message during an answered call    |

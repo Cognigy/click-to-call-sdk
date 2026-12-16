@@ -219,7 +219,7 @@ describe('SipManager', () => {
 			const number = 'app-12345';
 			const originalNumber = '12345';
 			await new Promise(resolve => setTimeout(resolve, 20));
-			sipManager.call(number, originalNumber);
+			sipManager.call(number, { originalNumber });
 
 			expect(mockUA.call).toHaveBeenCalledWith(number, {
 				data: {
@@ -308,6 +308,19 @@ describe('SipManager', () => {
 			expect(mockUA.call).toHaveBeenCalledWith('app-123', expect.objectContaining({
 				extraHeaders: ['X-VG-CALL-CLIENT: interaction-panel'],
 			}));
+		});
+
+		it('sends the call ticket passed for this INVITE, sanitised against header injection', async () => {
+			sipManager = new SipManager();
+			sipManager.initialize(mockClientConfig, mockSettings);
+			mockUA = sipManager.getUserAgent() as unknown as MockUA;
+			await startAndWait();
+
+			sipManager.call('endpoint-1', { callTicket: ' a.b.c\r\nX-Injected: bad ' });
+			sipManager.call('endpoint-1');
+
+			expect(mockUA.call.mock.calls[0][1].extraHeaders).toEqual(['X-VG-CALL-CLIENT: click-to-call-sdk', 'X-VG-Call-Ticket: a.b.cX-Injected: bad']);
+			expect(mockUA.call.mock.calls[1][1].extraHeaders).toEqual(['X-VG-CALL-CLIENT: click-to-call-sdk']);
 		});
 
 		it('sanitizes control characters and falls back to default when callClient is blank', async () => {
