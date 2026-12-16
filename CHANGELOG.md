@@ -1,3 +1,10 @@
+# [0.6.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.5.0...v0.6.0) (2026-12-16)
+
+
+### Features
+
+* **sdk:** fresh FedRAMP call ticket on every INVITE, stacked on [#12](https://github.com/Cognigy/click-to-call-sdk/issues/12) CGY-52683 ([#22](https://github.com/Cognigy/click-to-call-sdk/issues/22)) ([6c2978e](https://github.com/Cognigy/click-to-call-sdk/commit/6c2978eb59e76d3b1200b67a5953c1a4fd5f1321)), closes [click-to-call-widget#8](https://github.com/click-to-call-widget/issues/8) [click-to-call-widget#9](https://github.com/click-to-call-widget/issues/9) [#fragment](https://github.com/Cognigy/click-to-call-sdk/issues/fragment)
+
 # [0.5.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.4.0...v0.5.0) (2026-12-08)
 
 
