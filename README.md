@@ -161,6 +161,20 @@ unsubscribe();
 `connect()` resets the state to `connecting`; so does `startCall()` on a client that already completed a call. A
 call that ends before a SIP session exists (via `endCall()` / `disconnect()`) ends with cause `Canceled`.
 
+### `CallEndInfo`
+
+```typescript
+interface CallEndInfo {
+  originator: 'local' | 'remote' | null; // who ended the call
+  cause: string | null;                  // JsSIP cause or one of the SDK causes below
+  description?: string | null;           // SIP status code of a failed call, or the Reason header's cause
+  reason?: string | null;                // human-readable text of the remote Reason header, e.g. "Speech-to-text failed: unauthorized"
+}
+```
+
+Voice Gateway sets `reason` when it ends the call itself after an error (for example, when the speech
+provider rejects its credentials). A normal hang-up by the bot or the caller leaves it `null`.
+
 ### `SDK_END_CAUSES`
 
 `endInfo.cause` values the SDK sets itself, next to JsSIP's own causes (`Busy`, `Rejected`, `Canceled`, ...):

@@ -62,6 +62,7 @@ export class SessionManager extends SDKEventEmitter {
 				originator: null,
 				cause: null,
 				description: null,
+				reason: null,
 			},
 			muted: false,
 			localHold: false,
@@ -289,15 +290,20 @@ export class SessionManager extends SDKEventEmitter {
 	private handleSessionEnd(sessionState: SessionState, data: any, status: 'failed' | 'ended'): void {
 		const { originator, cause, message } = data;
 		let description: string | null = null;
+		let reason: string | null = null;
 
-		// Extract description from message
 		if (message && originator === 'remote') {
 			if (status === 'failed' && (message as IncomingResponse).status_code) {
 				description = `${(message as IncomingResponse).status_code}`.trim();
-			} else if (status === 'ended' && message.hasHeader && message.hasHeader('Reason')) {
-				const reason = Grammar.parse(message.getHeader('Reason'), 'Reason');
-				if (reason) {
-					description = `${reason.cause}`.trim();
+			}
+			if (message.hasHeader?.('Reason')) {
+				const parsed = Grammar.parse(message.getHeader('Reason'), 'Reason');
+				if (parsed) {
+					if (status === 'ended') {
+						description = `${parsed.cause}`.trim();
+					}
+					// Voice Gateway puts a human-readable reason into the text param when it ends the call itself.
+					reason = typeof parsed.text === 'string' && parsed.text.trim() ? parsed.text.trim() : null;
 				}
 			}
 		}
@@ -306,6 +312,7 @@ export class SessionManager extends SDKEventEmitter {
 			originator,
 			cause,
 			description,
+			reason,
 		};
 		sessionState.status = status;
 		sessionState.active = false;

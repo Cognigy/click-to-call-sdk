@@ -265,7 +265,8 @@ MockUASpy.prototype.constructor = MockUASpy;
 export const MockGrammar = {
 	parse: vi.fn((header: string, type: string) => {
 		if (type === 'Reason' && header) {
-			return { cause: '200' };
+			const text = /;\s*text="([^"]*)"/.exec(header)?.[1];
+			return text === undefined ? { cause: '200' } : { cause: '500', text };
 		}
 		return null;
 	}),

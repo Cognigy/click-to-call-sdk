@@ -208,7 +208,7 @@ export class WebRTCClient extends SDKEventEmitter implements IWebRTCClient {
 		this.callStateStore.update({
 			status,
 			session,
-			endInfo: { originator, cause, description },
+			endInfo: { originator, cause, description, reason: null },
 			remoteStream: null,
 			localStream: null,
 		});
