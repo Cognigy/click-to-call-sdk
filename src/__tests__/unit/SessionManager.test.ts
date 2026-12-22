@@ -524,6 +524,28 @@ describe('SessionManager', () => {
 			expect(failedSpy.mock.calls[0][1]).toMatchObject({ description: '480', reason: 'Text-to-speech failed: quota exceeded' });
 		});
 
+		it('decodes quoted-pair escapes in the Reason text', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', {
+				originator: 'remote',
+				cause: 'Terminated',
+				message: remoteMessage({ Reason: 'SIP ;cause=500 ;text="Speech-to-text failed: \\"unauthorized\\" \\\\ retry"' }),
+			});
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ description: '500', reason: 'Speech-to-text failed: "unauthorized" \\ retry' });
+		});
+
+		it('ignores a Reason header that cannot be parsed', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', { originator: 'remote', cause: 'Terminated', message: remoteMessage({ Reason: 'garbage;;' }) });
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ description: null, reason: null });
+		});
+
 		it('ignores the Reason header of a local hang-up', () => {
 			const endedSpy = vi.fn();
 			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);

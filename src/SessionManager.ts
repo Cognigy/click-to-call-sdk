@@ -298,12 +298,14 @@ export class SessionManager extends SDKEventEmitter {
 			}
 			if (message.hasHeader?.('Reason')) {
 				const parsed = Grammar.parse(message.getHeader('Reason'), 'Reason');
-				if (parsed) {
+				// JsSIP returns -1 for a header it cannot parse.
+				if (parsed && parsed !== -1) {
 					if (status === 'ended') {
 						description = `${parsed.cause}`.trim();
 					}
 					// Voice Gateway puts a human-readable reason into the text param when it ends the call itself.
-					reason = typeof parsed.text === 'string' && parsed.text.trim() ? parsed.text.trim() : null;
+					const text = typeof parsed.text === 'string' ? parsed.text.replace(/\\(.)/g, '$1').trim() : '';
+					reason = text || null;
 				}
 			}
 		}

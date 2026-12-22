@@ -4,6 +4,8 @@
 
 import { vi } from 'vitest';
 import { EventEmitter } from 'events';
+// Not the 'jssip' specifier, so vi.mock('jssip') leaves it real.
+import Grammar from 'jssip/lib/Grammar.js';
 
 // Mock RTCSession
 export class MockRTCSession extends EventEmitter {
@@ -261,15 +263,9 @@ export const MockUASpy = vi.fn(function MockUASpyImpl(this: any, config: any) {
 MockUASpy.prototype = Object.create(EventEmitter.prototype);
 MockUASpy.prototype.constructor = MockUASpy;
 
-// Mock Grammar
+// The real parser, so Reason tests see its cause handling and quoted-pair escapes.
 export const MockGrammar = {
-	parse: vi.fn((header: string, type: string) => {
-		if (type === 'Reason' && header) {
-			const text = /;\s*text="([^"]*)"/.exec(header)?.[1];
-			return text === undefined ? { cause: '200' } : { cause: '500', text };
-		}
-		return null;
-	}),
+	parse: vi.fn((input: string, startRule: string) => Grammar.parse(input, startRule)),
 };
 
 // Mock C (Constants)
