@@ -32,6 +32,7 @@ export default {
       {
         assets: ['CHANGELOG.md', 'package.json', 'package-lock.json'],
         message:
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: semantic-release fills in the template, not JS
           'chore(release): set `package.json` to ${nextRelease.version} [skip ci]',
       },
     ],
