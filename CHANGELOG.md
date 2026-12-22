@@ -1,3 +1,10 @@
+# [0.7.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* **sdk:** expose the remote Reason header text as endInfo.reason CGY-47608 ([#23](https://github.com/Cognigy/click-to-call-sdk/issues/23)) ([81fc648](https://github.com/Cognigy/click-to-call-sdk/commit/81fc6487fb1ee0435ecaae60a363a34e750a720b))
+
 # [0.6.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.5.0...v0.6.0) (2026-12-16)
 
 
