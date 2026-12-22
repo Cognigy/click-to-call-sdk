@@ -97,7 +97,7 @@ describe('WebRTCClient call lifecycle', () => {
 			await vi.advanceTimersByTimeAsync(10_001);
 
 			expect(client.getState().status).toBe('failed');
-			expect(client.getState().endInfo).toEqual({ originator: 'local', cause: 'SETUP_TIMEOUT', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: 'local', cause: 'SETUP_TIMEOUT', description: null, reason: null });
 			expect(lastUA().stop).toHaveBeenCalled();
 			expect(client.isConnected()).toBe(false);
 		});
@@ -176,7 +176,7 @@ describe('WebRTCClient call lifecycle', () => {
 
 			expect(lastUA().stop).toHaveBeenCalled();
 			expect(client.getState().status).toBe('ended');
-			expect(client.getState().endInfo).toEqual({ originator: 'local', cause: 'Canceled', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: 'local', cause: 'Canceled', description: null, reason: null });
 			// timer is cleared: nothing overwrites the Canceled state
 			await vi.advanceTimersByTimeAsync(20_000);
 			expect(client.getState().endInfo?.cause).toBe('Canceled');
@@ -234,7 +234,7 @@ describe('WebRTCClient call lifecycle', () => {
 
 			expect(client.getState().status).toBe('ended');
 			expect(client.getState().session?.status).toBe('ended');
-			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'Connection Error', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'Connection Error', description: null, reason: null });
 			expect(lastUA().stop).toHaveBeenCalled();
 			expect(client.isConnected()).toBe(false);
 		});
@@ -259,7 +259,7 @@ describe('WebRTCClient call lifecycle', () => {
 			expect(client.getState().remoteStream).toBeNull();
 			expect(client.getState().localStream).toBeNull();
 			expect(client.getRemoteStream()).toBeNull();
-			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'Connection Error', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'Connection Error', description: null, reason: null });
 		});
 
 		it('disconnect before a session is ignored', async () => {
@@ -517,7 +517,7 @@ describe('WebRTCClient call lifecycle', () => {
 			await expect(client.startCall()).rejects.toThrow('Failed to start call: Invalid target');
 
 			expect(client.getState().status).toBe('failed');
-			expect(client.getState().endInfo).toEqual({ originator: 'local', cause: 'Internal Error', description: 'Invalid target' });
+			expect(client.getState().endInfo).toEqual({ originator: 'local', cause: 'Internal Error', description: 'Invalid target', reason: null });
 			await vi.advanceTimersByTimeAsync(20_000);
 			expect(client.getState().endInfo?.cause).toBe('Internal Error');
 		});
@@ -769,7 +769,7 @@ describe('WebRTCClient call lifecycle', () => {
 			await expect(client.connect()).rejects.toThrow(/^Failed to connect: Invalid endpoint configuration/);
 
 			expect(client.getState().status).toBe('failed');
-			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'CONFIG_INVALID', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'CONFIG_INVALID', description: null, reason: null });
 		});
 
 		it('a cleartext ws:// URI fails with Connection Error and never opens a socket', async () => {
@@ -796,7 +796,7 @@ describe('WebRTCClient call lifecycle', () => {
 
 			await expect(client.connect()).rejects.toThrow(/^Failed to connect:/);
 
-			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'CONFIG_FETCH_FAILED', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'CONFIG_FETCH_FAILED', description: null, reason: null });
 		});
 
 		it('inactive widget fails with WIDGET_INACTIVE', async () => {
@@ -811,7 +811,7 @@ describe('WebRTCClient call lifecycle', () => {
 
 			await expect(client.connect()).rejects.toThrow(/^Failed to connect: WebRTC widget is not active/);
 
-			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'WIDGET_INACTIVE', description: null });
+			expect(client.getState().endInfo).toEqual({ originator: null, cause: 'WIDGET_INACTIVE', description: null, reason: null });
 			expect(ua.instances).toHaveLength(0);
 		});
 

@@ -8,10 +8,11 @@ import { COGNIGY_WEBRTC_EVENTS } from '../../utils/events.js';
 import { MockRTCSession } from '../mocks/jssip.js';
 
 vi.mock('jssip', async () => {
-	const { MockUA, MockWebSocketInterface } = await import('../mocks/jssip.js');
+	const { MockUA, MockWebSocketInterface, MockGrammar } = await import('../mocks/jssip.js');
 	return {
 		UA: MockUA,
 		WebSocketInterface: MockWebSocketInterface,
+		Grammar: MockGrammar,
 	};
 });
 
@@ -467,6 +468,95 @@ describe('SessionManager', () => {
 			rtcSession._connection.dispatch('track', { track: audioTrack('r1') });
 
 			expect(audioManager.handleRemoteStream).toHaveBeenCalledTimes(1);
+		});
+	});
+	describe('endInfo', () => {
+		const remoteMessage = (headers: Record<string, string>, extra: Record<string, unknown> = {}) => ({
+			...extra,
+			hasHeader: (name: string) => name in headers,
+			getHeader: (name: string) => headers[name],
+		});
+
+		it('exposes the Reason header text of a remote BYE as reason', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', {
+				originator: 'remote',
+				cause: 'Terminated',
+				message: remoteMessage({ Reason: 'SIP ;cause=500 ;text="Speech-to-text failed: unauthorized"' }),
+			});
+
+			expect(endedSpy).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({ originator: 'remote', description: '500', reason: 'Speech-to-text failed: unauthorized' }),
+			);
+		});
+
+		it('sets reason to null when the remote BYE has no Reason header', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', { originator: 'remote', cause: 'Terminated', message: remoteMessage({}) });
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ description: null, reason: null });
+		});
+
+		it('sets reason to null when the Reason header has no text', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', { originator: 'remote', cause: 'Terminated', message: remoteMessage({ Reason: 'SIP ;cause=200' }) });
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ description: '200', reason: null });
+		});
+
+		it('keeps the status code as description and exposes the Reason text on a failed response', () => {
+			const failedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.FAILED, failedSpy);
+
+			rtcSession.emit('failed', {
+				originator: 'remote',
+				cause: 'Rejected',
+				message: remoteMessage({ Reason: 'SIP ;cause=500 ;text="Text-to-speech failed: quota exceeded"' }, { status_code: 480 }),
+			});
+
+			expect(failedSpy.mock.calls[0][1]).toMatchObject({ description: '480', reason: 'Text-to-speech failed: quota exceeded' });
+		});
+
+		it('decodes quoted-pair escapes in the Reason text', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', {
+				originator: 'remote',
+				cause: 'Terminated',
+				message: remoteMessage({ Reason: 'SIP ;cause=500 ;text="Speech-to-text failed: \\"unauthorized\\" \\\\ retry"' }),
+			});
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ description: '500', reason: 'Speech-to-text failed: "unauthorized" \\ retry' });
+		});
+
+		it('ignores a Reason header that cannot be parsed', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', { originator: 'remote', cause: 'Terminated', message: remoteMessage({ Reason: 'garbage;;' }) });
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ description: null, reason: null });
+		});
+
+		it('ignores the Reason header of a local hang-up', () => {
+			const endedSpy = vi.fn();
+			sessionManager.on(COGNIGY_WEBRTC_EVENTS.ENDED, endedSpy);
+
+			rtcSession.emit('ended', {
+				originator: 'local',
+				cause: 'Terminated',
+				message: remoteMessage({ Reason: 'SIP ;cause=200 ;text="Ended by user"' }),
+			});
+
+			expect(endedSpy.mock.calls[0][1]).toMatchObject({ originator: 'local', reason: null });
 		});
 	});
 });

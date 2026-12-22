@@ -158,6 +158,8 @@ export interface CallEndInfo {
 	originator: 'local' | 'remote' | null;
 	cause: string | null;
 	description?: string | null;
+	/** Why the remote side ended the call, from the SIP Reason header's text; null when it gave none. */
+	reason?: string | null;
 }
 
 export interface SendDTMFOptions {

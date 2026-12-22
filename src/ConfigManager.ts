@@ -198,9 +198,11 @@ export class ConfigManager {
 		}
 
 		const { endpointSettings } = this.config;
+		const { endpointId } = endpointSettings;
 
-		return this.isRuntimeEndpoint()
-			? endpointSettings.endpointId!
+		// isRuntimeEndpoint() implies endpointId; the check only narrows the type.
+		return this.isRuntimeEndpoint() && endpointId
+			? endpointId
 			: `app-${endpointSettings.sipConnectivityInfo.applicationSid}`;
 	}
 
