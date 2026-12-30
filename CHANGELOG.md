@@ -1,3 +1,10 @@
+## [0.7.1](https://github.com/Cognigy/click-to-call-sdk/compare/v0.7.0...v0.7.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **ci:** CGY-55212 publish to npm only from main ([#24](https://github.com/Cognigy/click-to-call-sdk/issues/24)) ([c4a9005](https://github.com/Cognigy/click-to-call-sdk/commit/c4a900500bafdfd1c7aaf56c1fff279037acadee))
+
 # [0.7.0](https://github.com/Cognigy/click-to-call-sdk/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
