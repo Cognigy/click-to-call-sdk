@@ -69,4 +69,5 @@ The `error` event is only emitted when a listener is registered.
   `actions/setup-node@v4`.
 - CI lint is `npx @biomejs/biome lint .` (no `--write`).
 - Release runs on push to `main` via semantic-release and publishes to npm through
-  trusted publishing (OIDC) bound to `release.yml`. There is no npm token.
+  trusted publishing (OIDC) bound to `release.yml` and the `npm` environment, which only
+  accepts `main`. There is no npm token.
