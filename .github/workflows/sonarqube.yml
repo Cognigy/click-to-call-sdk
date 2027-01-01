@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   sonarqube:
-    name: "click-to-call-sdk - SonarQube Analysis"
+    name: "SonarQube Analysis"
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
